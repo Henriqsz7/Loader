@@ -37,6 +37,7 @@ local HerdShoot = Remotes:WaitForChild("HerdShoot")
 local HerdKill = Remotes:WaitForChild("HerdKill")
 local HerdList = Remotes:WaitForChild("HerdList")
 local HerdWatch = Remotes:WaitForChild("HerdWatch")
+local HerdRefused = Remotes:WaitForChild("HerdRefused")
 local ShotFx = Remotes:WaitForChild("ShotFx")
 local EggAction = Remotes:WaitForChild("EggAction")
 local AfkBoost = Remotes:WaitForChild("AfkBoost")
@@ -120,6 +121,19 @@ local function luckySnipeOn()
         if succeeded then return value == true end
     end
     return false
+end
+local killLockUntil = 0
+local waitBackoff = 0
+local function killLocked()
+    return os.clock() < killLockUntil
+end
+local function noteLocalKill()
+    killLockUntil = os.clock() + 4.2
+    waitBackoff = 0
+end
+local function noteWaitRefusal()
+    waitBackoff = math.min(waitBackoff + 1.5, 6)
+    killLockUntil = math.max(killLockUntil, os.clock() + waitBackoff)
 end
 local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
 local compile = loadstring or load
@@ -521,6 +535,7 @@ end
 local cycleCaughtCount = 0
 local herdKillConn = HerdKill.OnClientEvent:Connect(function(herdId, userId, animalName, scale, mutation)
     if userId == LocalPlayer.UserId and animalName then
+        noteLocalKill()
         cycleCaughtCount = cycleCaughtCount + 1
         local rarity = creatureTierMap[tostring(animalName)] or "Common"
         task.spawn(function()
@@ -543,6 +558,9 @@ local herdKillConn = HerdKill.OnClientEvent:Connect(function(herdId, userId, ani
             end)
         end
     end
+end)
+HerdRefused.OnClientEvent:Connect(function(_, reason)
+    if reason == "Wait" then noteWaitRefusal() end
 end)
 local SNIPE_GROUP = { "SilentSnipe", "TrainSnipeCycle" }
 local PRECISE_GROUP = { "AutoDailyQuest", "AutoCollectIndex" }
@@ -1211,6 +1229,7 @@ end
 local bestShotTimes = {}
 local bestShotCount = 0
 local function shootBestAnimal(allowBest, preferBounty, preferIndex)
+    if killLocked() then return false end
     local herdView = workspace:FindFirstChild("HerdView")
     if not herdView then return false end
     local questData = preferBounty and getDailyQuests() or nil
@@ -1429,7 +1448,7 @@ local function herdInRange(position)
     return true
 end
 local function fireHerdShot(entry, shotPosition)
-    if not entry or not entry.Id then return false end
+    if killLocked() or not entry or not entry.Id then return false end
     local position = shotPosition or herdPosition(entry)
     local char = LocalPlayer.Character
     local humanoidRootPart = char and char:FindFirstChild("HumanoidRootPart")
@@ -1448,7 +1467,7 @@ local function fireHerdShot(entry, shotPosition)
     return true
 end
 local function shootQuestTarget(slot)
-    if not slot then return false end
+    if not slot or killLocked() then return false end
     local stages
     if slot.Id == "Target" and slot.Stage and stageRank[slot.Stage] then
         stages = { stageRank[slot.Stage] }
@@ -1501,6 +1520,7 @@ local indexWindowStart = 0
 local lastIndexShotId = nil
 local lastIndexShotTime = 0
 local function shootIndexAnimal()
+    if killLocked() then return false end
     local unlocked = getUnlockedAnimals()
     local stages = {}
     for offset = 0, 5 do
